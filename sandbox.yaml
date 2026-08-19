@@ -1,0 +1,12 @@
+# Guest isolation for execute / filesystem. Channel replies are NOT sent from here —
+# the host process runs `buzz messages send`. Do not add ports to "fix" publishing.
+# Schema: https://docs.microsandbox.dev/cli/configuration
+image: alpine:3.21
+cpus: 1
+memory: 1G
+workdir: /workspace
+security: restricted
+network:
+  policy: none
+patches:
+  - mkdir: { path: /workspace, mode: "0755" }

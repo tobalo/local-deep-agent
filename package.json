@@ -1,0 +1,35 @@
+{
+  "name": "local-deep-agent",
+  "version": "0.1.0",
+  "description": "A local Deep Agents runtime for Buzz ACP with Ollama inference and microsandbox isolation.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "local-deep-agent": "./src/index.ts"
+  },
+  "scripts": {
+    "start": "bun src/index.ts",
+    "check": "bun src/index.ts --check",
+    "desktop": "bun src/desktop.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "bun": ">=1.2"
+  },
+  "dependencies": {
+    "@agentclientprotocol/sdk": "^1.3.0",
+    "@langchain/core": "^1.2.8",
+    "@langchain/langgraph": "^1.4.10",
+    "@langchain/mcp-adapters": "^1.1.3",
+    "@langchain/ollama": "^1.3.0",
+    "deepagents": "^1.12.4",
+    "langsmith": "^0.8.11",
+    "microsandbox": "^0.6.9"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.14",
+    "typescript": "^7.0.2"
+  }
+}
