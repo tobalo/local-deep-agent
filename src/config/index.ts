@@ -15,6 +15,15 @@ export type Config = {
   numCtx?: number;
   disableSubagents: boolean;
   allowHostMcp: boolean;
+  analytics: {
+    posthog?: {
+      personalApiKey: string;
+      projectId?: string;
+    };
+    stripe?: {
+      restrictedApiKey: string;
+    };
+  };
   sandbox: {
     conf: string;
     workspace: "copy" | "bind";
@@ -30,9 +39,20 @@ export type Config = {
 
 export function loadConfig(): Config {
   const apiKey = process.env.LANGSMITH_API_KEY?.trim() ?? "";
+  const posthogApiKey = process.env.POSTHOG_PERSONAL_API_KEY?.trim() ?? "";
+  const stripeApiKey = process.env.STRIPE_RESTRICTED_API_KEY?.trim() ?? "";
   const tracingEnv = process.env.LANGSMITH_TRACING;
   const tracing = tracingEnv === "true" || (tracingEnv !== "false" && apiKey.length > 0);
   const numCtx = process.env.NUM_CTX ? Number(process.env.NUM_CTX) : undefined;
+
+  if (posthogApiKey && !posthogApiKey.startsWith("phx_")) {
+    throw new Error("POSTHOG_PERSONAL_API_KEY must be a PostHog personal API key (phx_...).");
+  }
+  if (stripeApiKey && !/^rk_(test|live)_/.test(stripeApiKey)) {
+    throw new Error(
+      "STRIPE_RESTRICTED_API_KEY must be a restricted key (rk_test_... or rk_live_...); unrestricted sk_ keys are rejected.",
+    );
+  }
 
   return {
     agentName: process.env.AGENT_NAME || "local-deep-agent",
@@ -45,6 +65,15 @@ export function loadConfig(): Config {
     numCtx: Number.isFinite(numCtx) ? numCtx : undefined,
     disableSubagents: flag(process.env.DISABLE_SUBAGENTS),
     allowHostMcp: flag(process.env.ALLOW_HOST_MCP),
+    analytics: {
+      posthog: posthogApiKey
+        ? {
+            personalApiKey: posthogApiKey,
+            projectId: process.env.POSTHOG_PROJECT_ID?.trim() || undefined,
+          }
+        : undefined,
+      stripe: stripeApiKey ? { restrictedApiKey: stripeApiKey } : undefined,
+    },
     sandbox: {
       conf: process.env.SANDBOX_CONF || resolve(import.meta.dir, "../../sandbox.yaml"),
       workspace: process.env.SANDBOX_WORKSPACE === "bind" ? "bind" : "copy",

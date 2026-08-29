@@ -20,6 +20,8 @@ Project files live under /workspace in an isolated sandbox. Use filesystem tools
 Your final text reply is posted to the Buzz channel automatically. Do not run \`buzz\` or \`messages send\` inside execute — the sandbox has no Buzz CLI and no signing key.
 Sandbox network is deny-all. Prefer finishing the turn over endless planning.`;
 
+const ANALYTICS_SYSTEM = `PostHog and Stripe tools are read-only analytics sources. Never attempt to create, update, delete, refund, or otherwise mutate provider data. State the date range, timezone, filters, and metric definition behind every result. Do not treat PostHog persons and Stripe customers as a deduplicated funnel unless the data contains an explicit shared identifier.`;
+
 export type SessionRuntime = {
   agent: DeepAgent;
   sandbox: MicrosandboxBackend;
@@ -53,12 +55,13 @@ export async function createSessionRuntime(
   const backend = new CompositeBackend(new StateBackend(), { [`${GUEST_WORKSPACE}/`]: sandbox });
   const custom = loadCustomTools({ cfg, sessionId, cwd, sandbox });
   if (custom.length) log("custom tools", custom.map((t) => t.name).join(","));
+  const system = cfg.analytics.posthog || cfg.analytics.stripe ? `${SYSTEM}\n${ANALYTICS_SYSTEM}` : SYSTEM;
 
   const agent = createDeepAgent({
     name: cfg.agentName,
     model,
     tools: [...custom, ...tools],
-    systemPrompt: extraSystemPrompt ? `${SYSTEM}\n${extraSystemPrompt}` : SYSTEM,
+    systemPrompt: extraSystemPrompt ? `${system}\n${extraSystemPrompt}` : system,
     backend,
     memory: cfg.memory ? [cfg.memory] : undefined,
     skills: cfg.skills ? [cfg.skills] : undefined,

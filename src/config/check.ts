@@ -1,6 +1,7 @@
 import type { Config } from "./index.ts";
 import { log } from "./index.ts";
 import { resolveBuzzBin } from "../integrations/buzz.ts";
+import { connectMcp } from "../integrations/mcp.ts";
 import { ensureMicrosandbox, loadSandboxPolicy } from "../runtime/microsandbox.ts";
 
 export async function checkEnvironment(cfg: Config) {
@@ -37,6 +38,20 @@ export async function checkEnvironment(cfg: Config) {
       throw new Error(`LangSmith unreachable (${response.status}). Check LANGSMITH_API_KEY / LANGSMITH_ENDPOINT.`);
     }
     log("langsmith", cfg.langsmith.project, `${cfg.langsmith.apiKey.slice(0, 8)}…`);
+  }
+
+  if (cfg.analytics.posthog || cfg.analytics.stripe) {
+    const mcp = await connectMcp(undefined, cfg);
+    try {
+      if (cfg.analytics.posthog && !mcp.tools.some(({ name }) => name.startsWith("posthog__"))) {
+        throw new Error("PostHog MCP is configured but no read-only analytics tools were loaded.");
+      }
+      if (cfg.analytics.stripe && !mcp.tools.some(({ name }) => name.startsWith("stripe__"))) {
+        throw new Error("Stripe MCP is configured but no allowlisted read-only analytics tools were loaded.");
+      }
+    } finally {
+      await mcp.close();
+    }
   }
 
   log("buzz-acp spawn:", `bun ${import.meta.dir}/../index.ts`);

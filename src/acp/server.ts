@@ -111,7 +111,7 @@ export async function startAcp(cfg: Config) {
     async newSession(params: NewSessionRequest) {
       const hostCwd = resolveSessionCwd(params.cwd, cfg.workspaceRoot);
       const id = `sess_${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`;
-      const mcp = await connectMcp(params.mcpServers, cfg.allowHostMcp);
+      const mcp = await connectMcp(params.mcpServers, cfg);
       let runtime;
       try {
         runtime = await createSessionRuntime(cfg, hostCwd, id, mcp.tools);

@@ -5,6 +5,10 @@ import {
   normalizeOllamaToolMessages,
   stringifyToolContent,
 } from "../src/integrations/ollama.ts";
+import {
+  buildPostHogMcpUrl,
+  filterStripeAnalyticsTools,
+} from "../src/integrations/mcp.ts";
 
 describe("Buzz integration", () => {
   test("reads channel, reply target, and sender from buzz-acp context", () => {
@@ -62,5 +66,32 @@ describe("Ollama integration", () => {
     expect(stringifyToolContent([{ type: "image", mimeType: "image/png", data: "AA==" }] as never)).toBe(
       '{"type":"image","mimeType":"image/png","data":"AA=="}',
     );
+  });
+});
+
+describe("analytics MCP integration", () => {
+  test("forces PostHog analytics into read-only CLI mode", () => {
+    const url = new URL(buildPostHogMcpUrl());
+
+    expect(url.origin).toBe("https://mcp.posthog.com");
+    expect(url.searchParams.get("readonly")).toBe("true");
+    expect(url.searchParams.get("mode")).toBe("cli");
+    expect(url.searchParams.get("features")?.split(",")).toContain("sql");
+    expect(url.searchParams.get("features")?.split(",")).toContain("web_analytics");
+  });
+
+  test("allows only Stripe read and analytics tools", () => {
+    const tools = [
+      { name: "stripe__stripe_analytics" },
+      { name: "stripe__stripe_api_read" },
+      { name: "stripe__stripe_api_write" },
+      { name: "stripe__create_refund" },
+      { name: "stripe__stripe_report" },
+    ];
+
+    expect(filterStripeAnalyticsTools(tools).map(({ name }) => name)).toEqual([
+      "stripe__stripe_analytics",
+      "stripe__stripe_api_read",
+    ]);
   });
 });

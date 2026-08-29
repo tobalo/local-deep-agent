@@ -145,6 +145,9 @@ Copy `.env.example` → `.env`. Values are loaded because the Desktop spawn incl
 | `LANGSMITH_API_KEY` | unset | Optional. Tracing is on when a key is present |
 | `LANGSMITH_PROJECT` | `local-deep-agent` | |
 | `LANGSMITH_TRACING` | on if key set | Set `false` to force off |
+| `POSTHOG_PERSONAL_API_KEY` | unset | Optional read-only PostHog analytics MCP; must start with `phx_` |
+| `POSTHOG_PROJECT_ID` | unset | Pins the PostHog MCP session to one project |
+| `STRIPE_RESTRICTED_API_KEY` | unset | Optional read-only Stripe analytics MCP; `sk_` keys are rejected |
 | `SANDBOX_WORKSPACE` | `copy` | `copy` = isolated seed of session cwd; `bind` = mount host cwd |
 | `SANDBOX_EXECUTE_TIMEOUT` | `120` | Seconds per `execute` |
 | `DISABLE_SUBAGENTS` | unset | `1` removes the `task` tool |
@@ -155,13 +158,24 @@ Copy `.env.example` → `.env`. Values are loaded because the Desktop spawn incl
 
 **Leave unset in `.env` when using Desktop:** `BUZZ_PRIVATE_KEY`, `BUZZ_RELAY_URL`, `BUZZ_AUTH_TAG`. buzz-acp provides them. Setting `BUZZ_RELAY_URL=ws://127.0.0.1:3000` is only for a local relay.
 
+### Read-only GTM analytics
+
+The agent connects directly to the official hosted [PostHog MCP](https://posthog.com/docs/model-context-protocol) and [Stripe MCP](https://docs.stripe.com/mcp) when their credentials are present. These are explicit host integrations and do not require `ALLOW_HOST_MCP`.
+
+1. Create a PostHog personal API key with the **MCP Server** preset, set `POSTHOG_PERSONAL_API_KEY`, and set `POSTHOG_PROJECT_ID` to keep the session pinned to one project. The connection uses PostHog's read-only mode and exposes only analytics-related feature groups through its token-efficient CLI tool.
+2. Create a [Stripe restricted key](https://docs.stripe.com/keys/restricted-api-keys) and set `STRIPE_RESTRICTED_API_KEY`. Give only the resources you need **Read** access and leave every write permission disabled. The runtime rejects unrestricted `sk_` keys and locally exposes only Stripe's account, analytics, metric, API-read, and documentation tools.
+
+The Stripe analytics tools are currently private preview and may not appear for every account. `stripe_api_write`, refunds, report creation, and any unrecognized Stripe tools are always removed from the agent's tool list. Provider credentials stay in the host process and are never copied into the microsandbox.
+
+After adding either credential, run `bun run check`. The preflight performs a real MCP handshake and fails if the configured provider does not return an allowed analytics tool.
+
 ## Isolation
 
 `sandbox.yaml` is the guest policy (Alpine, restricted, `/workspace`). Guest network is deny-all. Ollama inference and Buzz publishing run in the host process, so neither requires guest egress.
 
 | Runs on the host | Runs in the microVM |
 | --- | --- |
-| Deep Agents, Ollama, ACP stdio, optional host MCP, `buzz messages send`, LangSmith | `ls` / `read_file` / `write_file` / `execute` against `/workspace` |
+| Deep Agents, Ollama, ACP stdio, read-only analytics MCPs, optional client MCP, `buzz messages send`, LangSmith | `ls` / `read_file` / `write_file` / `execute` against `/workspace` |
 
 Do not put `.env`, Nostr keys, or `LANGSMITH_API_KEY` in the guest. `copy` mode skips `.env*`, keys, `node_modules`, and `.git` when seeding.
 
@@ -240,7 +254,7 @@ export function loadCustomTools(_ctx: ToolContext) {
 
 ACP server: `src/acp/server.ts`. Host publish: `src/integrations/buzz.ts`. Isolation policy: `sandbox.yaml`.
 
-ACP clients may also supply stdio MCP servers in `session/new`. They are ignored unless `ALLOW_HOST_MCP=1`; when enabled, their commands and tools run on the host, outside microsandbox.
+ACP clients may also supply stdio MCP servers in `session/new`. They are ignored unless `ALLOW_HOST_MCP=1`; when enabled, their commands and tools run on the host, outside microsandbox. This opt-in does not control the explicitly configured PostHog and Stripe analytics connections above.
 
 Ollama note: `deepagents` may return tool results as content-block arrays; `@langchain/ollama` only accepts string `ToolMessage.content`. The harness flattens those blocks before each model call (`src/integrations/ollama.ts`).
 
